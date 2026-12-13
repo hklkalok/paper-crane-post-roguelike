@@ -3,10 +3,11 @@
 // (/output in the grader, MAKEFUN_OUTPUT_DIR elsewhere) and writes
 // dossier.json with the vendored library. Deterministic: same input files
 // always produce the same output bytes.
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
+import { SCREENSHOTS } from './screenshots-data.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
@@ -14,8 +15,14 @@ const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) {
-  cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+const shotsHere = join(here, 'screenshots');
+if (existsSync(shotsHere) && readdirSync(shotsHere).some((n) => n.endsWith('.png'))) {
+  cpSync(shotsHere, join(out, 'screenshots'), { recursive: true });
+} else {
+  // Repository copies may carry no binary files; restore the exact PNGs.
+  for (const [name, b64] of Object.entries(SCREENSHOTS)) {
+    writeFileSync(join(out, 'screenshots', name), Buffer.from(b64, 'base64'));
+  }
 }
 
 const dossier = buildDossier(out, {
